@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "cleanUrls": true,
+  "headers": [
+    { "source": "/audio/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
+    { "source": "/head.json", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+  ]
+}

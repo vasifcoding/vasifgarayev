@@ -337,7 +337,7 @@ const CONFIG = {
   headModelUrl: null,         // istersen .glb yolu (kendi sitende)
   modelRotationY: 0,         // model ters bakıyorsa Math.PI
   voiceFiles: true,          // audio/<id>.mp3 — senin sesinle anlatımlar
-  tts: true,                 // kayıt yoksa tarayıcının Türkçe sesiyle oku (ses açıkken)
+  tts: false,                // tarayıcının robot sesi kapalı: kayıt çalmazsa sadece altyazı
   headPoints: 14000,
   brainPoints: 12000
 };
@@ -1368,8 +1368,9 @@ function unlockVoice() {
 }
 function stopSpeech() { $('listen').textContent = tt('listen'); $('psay').classList.remove('on'); speakNode = null; voiceEl.onended = voiceEl.onerror = null; try { voiceEl.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} SND.duck(false); }
 function trVoice() { try { const re = lang === 'en' ? /^en/i : /^tr/i; return speechSynthesis.getVoices().find(v => re.test(v.lang)) || null; } catch (e) { return null; } }
+let speakSeq = 0;
 function speak(n) {
-  stopSpeech();
+  stopSpeech(); const my = ++speakSeq;
   const say = L(n.d, 'say'), est = Math.max(3.8, say.split(/\s+/).length * 0.42 + 1);
   return new Promise(res => {
     let done = false; const fin = () => { if (done) return; done = true; if (speakNode === n) speakNode = null; SND.duck(false); res(); };
@@ -1383,9 +1384,9 @@ function speak(n) {
     };
     if (CONFIG.voiceFiles) {
       speakNode = n; unlocking = false; voiceEl.muted = false;
-      voiceEl.onended = fin; voiceEl.onerror = () => { voiceEl.onerror = null; tts(); };
+      voiceEl.onended = fin; voiceEl.onerror = () => { voiceEl.onerror = null; if (my === speakSeq) tts(); };
       voiceEl.src = `audio/${lang === 'en' ? 'en/' : ''}${n.d.id}.mp3`;
-      const pr = voiceEl.play(); if (pr) pr.catch(() => { if (!done) tts(); });
+      const pr = voiceEl.play(); if (pr) pr.catch(e => { if (done || my !== speakSeq || (e && e.name === 'AbortError')) return; tts(); });
       setTimeout(fin, (est + 8) * 1000);
     } else tts();
   });

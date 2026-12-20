@@ -2063,13 +2063,16 @@ function tick() {
   if (devOn) devTick();
   requestAnimationFrame(tick);
 }
-/* uyarlanabilir kalite: 2 sn'lik ortalama 42 fps altına düşerse çözünürlük kademeli azalır (geri artmaz) */
+/* uyarlanabilir kalite: uzun süre yavaşsa çözünürlük kademeli düşer, akıcılaşınca geri yükselir.
+   Nokta boyutları (uPR) da yeni çözünürlüğe göre güncellenir; yoksa noktalar şişip bulanıklaşır. */
 let curPR = PR;
-const perf = { t0: 0, n: 0, warm: 0, lvl: 0 };
+const perf = { t0: 0, n: 0, warm: 0, lvl: 0, slow: 0, fast: 0, hold: 0 };
+const QL = [PR, Math.max(1.2, PR * 0.8), Math.min(1, PR), 0.85];
 function setQuality(l) {
-  curPR = [PR, Math.max(1, PR * 0.75), Math.min(1, PR) * 0.85, 0.7][l];
+  perf.lvl = l; curPR = Math.min(PR, QL[l]);
   renderer.setPixelRatio(curPR); composer.setPixelRatio(curPR); composer.setSize(innerWidth, innerHeight);
-  if (l >= 3) finalPass.uniforms.uCA.value = 0;
+  scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => { if (m.uniforms && m.uniforms.uPR) m.uniforms.uPR.value = curPR; }); });
+  finalPass.uniforms.uCA.value = l >= 3 ? 0 : 0.0025;
 }
 function perfTick() {
   const now = performance.now();
@@ -2077,8 +2080,10 @@ function perfTick() {
   if (!perf.t0) { perf.t0 = now; perf.n = 0; return; }
   perf.n++; const el = now - perf.t0; if (el < 2000) return;
   const fps = perf.n * 1000 / el; perf.t0 = now; perf.n = 0;
-  if (++perf.warm < 2) return;
-  if (fps < 42 && perf.lvl < 3) setQuality(++perf.lvl);
+  if (++perf.warm < 3) return;                     /* ilk ~6 sn (shader derleme) sayılmaz */
+  if (fps < 26) { perf.slow++; perf.fast = 0; } else if (fps > 50) { perf.fast++; perf.slow = 0; } else { perf.slow = perf.fast = 0; }
+  if (perf.slow >= 2 && perf.lvl < 3) { setQuality(perf.lvl + 1); perf.slow = 0; perf.hold = now + 15000; }
+  else if (perf.fast >= 3 && perf.lvl > 0 && now > perf.hold) { setQuality(perf.lvl - 1); perf.fast = 0; }
 }
 function resize() {
   const asp = innerWidth / innerHeight;
